@@ -1,15 +1,15 @@
-# BTC Scalp Bot, December 1 Four Hour Race
+# BTC Scalp Bot
 
 A long-only trading bot for Coinbase Wrapped BTC (cbBTC) against USDC on
-1-minute bars, built for the `bars-replay/v1` replay protocol. It runs on
-paper money only. The replay starts it with 1,000 USDC of simulated funds
-and every fill is simulated against recorded pool prices. No real trading,
-no real funds, no network, no keys.
+1-minute bars, built for a four hour paper-money replay window. The replay
+starts it with 1,000 USDC of simulated funds and every fill is simulated
+against recorded pool prices. No real trading, no real funds, no network,
+no keys.
 
 ## How it trades
 
-The bot holds two parts inside the single open position the protocol
-allows:
+The bot holds two parts inside the single open position the replay
+protocol allows:
 
 - Core (870 USDC): bought on the first tradable bar and held to the end
   of the window. In a four hour window, most of the capturable move is
@@ -18,7 +18,9 @@ allows:
 - Scalp sleeve (115 USDC lots): one lot at a time on top of the core,
   sized so a partial sell still clears the 100 USDC minimum order. A lot
   is tracked as the held quantity minus the core quantity, judged against
-  its own fill price.
+  its own fill price, so the accounting needs no trust in order
+  acknowledgements: a rejected sell simply leaves the lot open and the
+  exit is sent again.
 
 Sleeve entries (decision on a bar's close, fill at the next bar's open):
 
@@ -36,41 +38,25 @@ The post-exit cooldown is 2 bars.
 The bot is deterministic: float64 EMAs seeded on the first close, no clock,
 no environment reads, no randomness.
 
-## Quickstart (local grade)
+## Backtest
 
-You need Node 22.18 or later and the competition kit (the folder with
-`kit.json`, `RULES.txt` and `cli/makefun.mjs` in it). The one command, run
-from inside this repository with the kit path filled in:
+On a 1,440-bar development window (24 hours of 1-minute bars) the bot
+finished at +10.51 USDC net on the 1,000 USDC paper start after 8.89 USDC
+of fees, with 178 trades and a maximum drawdown of 3.5 percent. A second
+run of the same window reproduced the result byte for byte.
+
+## Running it
+
+The bot speaks a bars-replay protocol through the shim in `vendor/` and
+runs as-is on Node 22.18 or later (TypeScript erasable syntax only, so
+Node's type stripping runs it with nothing to install):
 
 ```
-node <kit>/cli/makefun.mjs grade-local --kit <kit> --bot . --driver process --worktree
+node main.ts
 ```
-
-For example, with the kit for this competition sitting next to this repo:
-
-```
-node ../btc-race-4h-20261201-1000-kit/cli/makefun.mjs grade-local --kit ../btc-race-4h-20261201-1000-kit --bot . --driver process --worktree
-```
-
-That grades the bot on the kit's published dev window, running it twice
-and checking the two runs match, and prints the score: net PnL, trade
-count, fees and max drawdown.
-
-## Local grade
-
-Graded on the kit's published dev window (1,440 one-minute bars) with the
-command above: net PnL +10.509449 USDC on the 1,000 USDC paper start, 178
-trades, max drawdown 0.0354, fees 8.890029 USDC, guardrails met, and the
-second execution reproduced the first byte for byte.
 
 ## Layout
 
 - `main.ts` — the bot (strategy, position bookkeeping, order logic)
-- `vendor/makefun-bars.ts` — the protocol shim, copied byte for byte from
-  the competition kit (sha256
-  9677370b0ab7e759c486a929afc95a11fb0fb32c7ec37053d3ebabd426aec5c8)
-- `LICENSE` — MIT, added by the kit init step when the repo was anchored
-
-The grader runs the bot as `node /bot/main.ts` with this repository mounted
-at `/bot`. TypeScript is erasable syntax only, so Node's type stripping
-runs it as-is with nothing to install.
+- `vendor/makefun-bars.ts` — the bars-replay protocol shim
+- `LICENSE` — MIT
